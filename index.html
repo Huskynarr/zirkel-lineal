@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zirkel und Lineal</title>
+<style>
+  :root {
+    --blau: #344A9A; --blau-hell: #e9ecf6; --text: #1c1f26; --schwach: #4b5563; --grund: #f6f7fb;
+    --kachel: #ffffff; --rahmen: #dfe3ee; --gut: #1a7f37; --schlecht: #b42318; --auf-blau: #ffffff; --akzent: #d9711c;
+    --schatten: 0 1px 3px rgba(0, 0, 40, .08); color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --blau: #9fb2ff; --blau-hell: #232a45; --text: #e8eaf0; --schwach: #b4bac8; --grund: #12141a;
+      --kachel: #1b1e27; --rahmen: #2d313b; --gut: #5cd17a; --schlecht: #ff8a80; --auf-blau: #12141a; --akzent: #f0a35e;
+      --schatten: none; color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--grund); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .kopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 14px; background: var(--kachel); border-bottom: 1px solid var(--rahmen); }
+  .kopf h1 { font-size: 18px; margin: 0; flex: 1 1 auto; }
+  .kopf h1 small { font-size: 13px; font-weight: 400; color: var(--schwach); margin-left: 6px; }
+  .knopf { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 5px 11px; border-radius: 8px;
+    border: 1px solid var(--rahmen); background: var(--kachel); color: var(--text); font: inherit; font-size: 14px;
+    font-weight: 600; cursor: pointer; }
+  .knopf:hover { border-color: var(--blau); }
+  .knopf[aria-pressed="true"], .knopf.primaer { background: var(--blau); border-color: var(--blau); color: var(--auf-blau); }
+  .knopf:disabled { opacity: .55; cursor: default; }
+  .knopf.geloest::after { content: "✓"; font-size: 12px; margin-left: 2px; }
+  :focus-visible { outline: 3px solid var(--blau); outline-offset: 2px; }
+  main.layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; padding: 14px; max-width: 1400px; margin: 0 auto; }
+  .buehne { position: relative; height: clamp(320px, calc(100vh - 84px), 900px); background: var(--kachel); border: 1px solid var(--rahmen);
+    border-radius: 12px; overflow: hidden; box-shadow: var(--schatten); }
+  .buehne canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+  .buehne canvas:focus-visible { outline-offset: -3px; }
+  .werkzeuge { position: absolute; left: 10px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .werkzeuge .knopf { box-shadow: var(--schatten); }
+  .zaehler { position: absolute; right: 10px; top: 10px; padding: 4px 10px; border-radius: 8px; background: var(--kachel);
+    border: 1px solid var(--rahmen); font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .zaehler span { color: var(--blau); }
+  .panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .karte { background: var(--kachel); border: 1px solid var(--rahmen); border-radius: 12px; padding: 12px; box-shadow: var(--schatten); }
+  .karte h2 { font-size: 16px; margin: 0 0 6px; }
+  .karte p { margin: 6px 0; }
+  .klein { font-size: 13px; color: var(--schwach); }
+  .zeile { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .meldung { min-height: 1.5em; font-weight: 600; margin: 8px 0 4px; }
+  .meldung.gut { color: var(--gut); } .meldung.schlecht { color: var(--schlecht); }
+  [hidden] { display: none !important; }
+  details.mathe { max-width: 1400px; margin: 0 auto 28px; padding: 0 14px; }
+  details.mathe > div { background: var(--kachel); border: 1px solid var(--rahmen); border-top: 0; border-radius: 0 0 12px 12px; padding: 4px 18px 14px; }
+  details.mathe summary { cursor: pointer; font-weight: 700; padding: 10px 14px; background: var(--kachel); border: 1px solid var(--rahmen); border-radius: 12px; }
+  details.mathe[open] summary { border-radius: 12px 12px 0 0; }
+  details.mathe h3 { font-size: 16px; margin: 16px 0 4px; }
+  details.mathe p, details.mathe li { max-width: 80ch; }
+  .formel { font-family: "Cambria Math", "STIX Two Math", Georgia, serif; font-size: 1.05em; padding: 2px 8px; background: var(--blau-hell); border-radius: 6px; display: inline-block; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 780px) {
+    main.layout { grid-template-columns: 1fr; padding: 10px; }
+    .buehne { height: min(100vw, 64vh); min-height: 300px; }
+  }
+  @media (prefers-reduced-motion: no-preference) { .knopf { transition: border-color .15s, background-color .15s; } }
+</style>
+</head>
+<body>
+<header class="kopf">
+  <h1><span data-t="titel">Zirkel und Lineal</span><small data-t="untertitel">Konstruktionsrätsel</small></h1>
+</header>
+<main class="layout">
+  <div class="buehne">
+    <canvas id="leinwand" tabindex="0" role="application" data-ta="leinwandLabel"></canvas>
+    <div class="werkzeuge" role="group" data-ta="werkzeugLabel">
+      <button class="knopf" type="button" id="w-gerade" aria-pressed="false" data-t="gerade">／ Gerade</button>
+      <button class="knopf" type="button" id="w-kreis" aria-pressed="true" data-t="kreis">◯ Kreis</button>
+      <button class="knopf" type="button" id="w-punkt" aria-pressed="false" data-t="punkt">• Punkt</button>
+    </div>
+    <div class="zaehler" aria-hidden="true"><span id="z-schritte">0</span> / <span id="z-best">4</span></div>
+  </div>
+  <div class="panel">
+    <section class="karte">
+      <h2 id="l-titel"></h2>
+      <p id="l-aufgabe"></p>
+      <p class="klein" id="l-stand"></p>
+      <p class="meldung" id="meldung" aria-live="polite"></p>
+      <div class="zeile">
+        <button class="knopf" type="button" id="b-zurueck" data-t="rueckgaengig">↶ Rückgängig</button>
+        <button class="knopf" type="button" id="b-neu" data-t="neu">Neu starten</button>
+        <button class="knopf" type="button" id="b-tipp" data-t="tipp">Tipp</button>
+        <button class="knopf" type="button" id="b-loesung" data-t="loesung">Lösung zeigen</button>
+        <button class="knopf primaer" type="button" id="b-weiter" data-t="weiter" hidden>Nächstes Level ▸</button>
+      </div>
+      <p class="klein" id="tipp-text" aria-live="polite"></p>
+    </section>
+    <section class="karte">
+      <h2 data-t="levelWahl">Level</h2>
+      <div class="levels" id="levels"></div>
+      <p class="klein" data-t="bedienung">Kreis: erst Mittelpunkt, dann einen Punkt auf dem Kreis antippen. Gerade: zwei Punkte antippen. Schnittpunkte entstehen automatisch. Tastatur: Pfeiltasten wählen Punkte, Enter setzt sie, G/K/P wechselt das Werkzeug, Esc bricht ab, Strg+Z macht rückgängig.</p>
+    </section>
+  </div>
+</main>
+<p class="sr" id="ansage" aria-live="polite"></p>
+<details class="mathe" id="mathe">
+  <summary data-t="matheTitel">Die Mathematik dahinter</summary>
+  <div data-th="mathe"></div>
+</details>
+
+<script>
+"use strict";
+const TEXTE = {
+  de: {
+    titel: "Zirkel und Lineal", untertitel: "Konstruktionsrätsel",
+    leinwandLabel: "Zeichenfläche für Konstruktionen mit Zirkel und Lineal. Pfeiltasten wählen Punkte, Enter setzt sie.",
+    werkzeugLabel: "Werkzeug", gerade: "／ Gerade", kreis: "◯ Kreis", punkt: "• Punkt",
+    rueckgaengig: "↶ Rückgängig", neu: "Neu starten", tipp: "Tipp", loesung: "Lösung zeigen", weiter: "Nächstes Level ▸",
+    levelWahl: "Level",
+    bedienung: "Kreis: erst Mittelpunkt, dann einen Punkt auf dem Kreis antippen. Gerade: zwei Punkte antippen. Schnittpunkte entstehen automatisch. Tastatur: Pfeiltasten wählen Punkte, Enter setzt sie, G/K/P wechselt das Werkzeug, Esc bricht ab, Strg+Z macht rückgängig.",
+    stand: "Schritte: {n} · Unsere Lösung: {b} · Dein Rekord: {r}", standUnm: "Schritte: {n} · Dieses Level ist nicht lösbar – finde heraus, warum!",
+    keinRekord: "–", levelX: "Level {i}: {t}",
+    geloest: "Gelöst in {n} Schritten! ", geloestBesser: "Besser als unsere Lösung – stark!", geloestGleich: "Genauso kurz wie unsere Lösung.",
+    geloestLaenger: "Unsere Lösung schafft es in {b} Schritten – geht es kürzer?", geloestHilfe: "Gelöst mit Lösungshilfe.",
+    tippPunkt: "Tippe auf einen vorhandenen Punkt.", gibtEs: "Dieses Objekt gibt es schon.", gleicherPunkt: "Wähle einen anderen zweiten Punkt.",
+    erster: "Erster Punkt gewählt – jetzt den zweiten Punkt wählen.", mitte: "Mittelpunkt gewählt – jetzt einen Punkt auf dem Kreis wählen.",
+    neuePunkte: "{k} neue Schnittpunkte.", punktFokus: "Punkt {name} bei ({x} | {y})", punktOhne: "Schnittpunkt",
+    warum: "Warum ist das unmöglich?",
+    levels: [
+      { t: "Gleichseitiges Dreieck", a: "Konstruiere ein gleichseitiges Dreieck mit der Seite AB (zeichne die beiden fehlenden Seiten).", h: "Euklid, Buch I, Satz 1: Zwei Kreise mit Radius |AB|." },
+      { t: "Mittelsenkrechte", a: "Konstruiere die Mittelsenkrechte der Strecke AB.", h: "Alle Punkte der Mittelsenkrechten sind gleich weit von A und B entfernt – wie die Schnittpunkte zweier gleich großer Kreise um A und B." },
+      { t: "Mittelpunkt", a: "Konstruiere den Mittelpunkt der Strecke AB.", h: "Die Mittelsenkrechte schneidet AB im Mittelpunkt." },
+      { t: "Winkelhalbierende", a: "Halbiere den Winkel ∠AOB (zeichne die Winkelhalbierende).", h: "Ein Kreis um O liefert auf beiden Schenkeln Punkte mit gleichem Abstand zu O. Dann ergänzen zwei weitere Kreise zur Raute." },
+      { t: "Lot fällen", a: "Fälle das Lot von P auf die Gerade AB.", h: "Spiegle P an der Geraden: Kreise um A und um B, jeweils durch P." },
+      { t: "Senkrechte errichten", a: "Errichte im Punkt P die Senkrechte zur Geraden AP.", h: "Mache P zum Mittelpunkt einer Strecke auf der Geraden – dann hilft die Mittelsenkrechte." },
+      { t: "Regelmäßiges Sechseck", a: "Konstruiere alle sechs Ecken des regelmäßigen Sechsecks mit Mittelpunkt M und Ecke A.", h: "Die Seite eines regelmäßigen Sechsecks ist so lang wie der Umkreisradius." },
+      { t: "Quadrat", a: "Konstruiere die beiden fehlenden Ecken eines Quadrats über der Seite AB.", h: "Errichte in B die Senkrechte, trage |AB| ab, und finde die vierte Ecke mit zwei Kreisen." },
+      { t: "Rechten Winkel dritteln", a: "Teile den rechten Winkel ∠AOB in drei gleiche Teile (30°).", h: "Gleichseitige Dreiecke liefern 60°-Winkel – und 90° − 60° = 30°." },
+      { t: "60° dritteln?", a: "Teile den 60°-Winkel ∠AOB in drei gleiche Teile (20°). Versuch es ruhig …", h: "Das geht mit Zirkel und Lineal nicht! Die Begründung steht unten in „Die Mathematik dahinter“." }
+    ],
+    matheTitel: "Die Mathematik dahinter",
+    mathe: `
+<h3>Die Spielregeln Euklids</h3>
+<p>Seit den <i>Elementen</i> Euklids (um 300 v. Chr.) sind genau zwei Werkzeuge erlaubt: Mit dem <b>Lineal</b> (ohne Skala) zieht man die Gerade durch zwei bekannte Punkte, mit dem <b>Zirkel</b> den Kreis um einen bekannten Punkt durch einen zweiten bekannten Punkt. Neue Punkte entstehen nur als <b>Schnittpunkte</b> von Geraden und Kreisen. Man kann zeigen, dass dieser „zusammenklappende“ Zirkel genauso stark ist wie ein Zirkel, der einen Radius übertragen kann (Euklid I.2). Der Zähler oben rechts zählt jede Gerade, jeden Kreis und jeden frei gesetzten Punkt als einen Schritt.</p>
+<h3>Was konstruierbar ist – Algebra statt Geometrie</h3>
+<p>Wählt man Koordinaten mit den Startpunkten (0, 0) und (1, 0), so führt jeder Schritt auf Gleichungen: Gerade ∩ Gerade ist ein lineares Gleichungssystem, Gerade ∩ Kreis und Kreis ∩ Kreis führen auf <b>quadratische</b> Gleichungen. Die Koordinaten neuer Punkte entstehen also aus alten durch +, −, ·, : und <b>Quadratwurzeln</b>. Daraus folgt der zentrale Satz:</p>
+<p><span class="formel">Ist x konstruierbar, so ist der Grad [ℚ(x) : ℚ] eine Zweierpotenz 2<sup>k</sup>.</span></p>
+<p>Der Grad ist dabei die kleinstmögliche Gradzahl eines Polynoms mit rationalen Koeffizienten, das x als Nullstelle hat. Jede Quadratwurzel kann den Grad höchstens verdoppeln.</p>
+<h3>Warum man 60° nicht dritteln kann</h3>
+<p>Aus den Additionstheoremen folgt <span class="formel">cos 3θ = 4 cos³θ − 3 cos θ</span>. Für θ = 20° ist cos 3θ = cos 60° = ½, also ist x = cos 20° Nullstelle von</p>
+<p><span class="formel">8x³ − 6x − 1 = 0.</span></p>
+<p>Hätte dieses Polynom eine rationale Nullstelle p/q (gekürzt), müsste p ein Teiler von 1 und q ein Teiler von 8 sein. Keiner der Kandidaten ±1, ±½, ±¼, ±⅛ ist eine Nullstelle. Ein Polynom vom Grad 3 ohne rationale Nullstelle ist über ℚ <b>irreduzibel</b>, also ist [ℚ(cos 20°) : ℚ] = 3 – keine Zweierpotenz. Damit ist cos 20° nicht konstruierbar, und folglich auch der 20°-Winkel nicht (sonst könnte man cos 20° als Strecke abgreifen). <b>Pierre Wantzel</b> hat das 1837 bewiesen. Es gibt also kein allgemeines Verfahren zur Winkeldreiteilung; einzelne Winkel wie 90° (Level 9) lassen sich trotzdem dritteln.</p>
+<h3>Weitere berühmte Unmöglichkeiten und Möglichkeiten</h3>
+<ul>
+<li><b>Würfelverdopplung</b>: ∛2 hat den Grad 3 – unmöglich.</li>
+<li><b>Quadratur des Kreises</b>: Dafür bräuchte man √π; π ist aber nicht einmal algebraisch (Lindemann 1882) – unmöglich.</li>
+<li><b>Regelmäßige n-Ecke</b> (Gauß–Wantzel): konstruierbar genau dann, wenn n = 2<sup>k</sup> · p<sub>1</sub> ⋯ p<sub>r</sub> mit verschiedenen Fermat-Primzahlen p<sub>i</sub> = 2<sup>2<sup>m</sup></sup> + 1 (3, 5, 17, 257, 65537). Das 17-Eck geht (Gauß 1796), das 7-Eck und das 9-Eck nicht.</li>
+<li>Mit einem Lineal mit zwei Markierungen (<i>Neusis</i>, Archimedes) oder durch Papierfalten (Origami) kann man Winkel dritteln – das sind aber andere Spielregeln.</li>
+<li>Satz von Mohr–Mascheroni: Alles, was mit Zirkel und Lineal geht, geht schon mit dem Zirkel allein.</li>
+</ul>`
+  },
+  en: {
+    titel: "Compass and straightedge", untertitel: "Construction puzzles",
+    leinwandLabel: "Drawing area for compass and straightedge constructions. Arrow keys choose points, Enter selects them.",
+    werkzeugLabel: "Tool", gerade: "／ Line", kreis: "◯ Circle", punkt: "• Point",
+    rueckgaengig: "↶ Undo", neu: "Restart", tipp: "Hint", loesung: "Show solution", weiter: "Next level ▸",
+    levelWahl: "Level",
+    bedienung: "Circle: tap the centre first, then a point on the circle. Line: tap two points. Intersections appear automatically. Keyboard: arrow keys choose points, Enter selects, G/K/P switches the tool, Esc cancels, Ctrl+Z undoes.",
+    stand: "Steps: {n} · Our solution: {b} · Your record: {r}", standUnm: "Steps: {n} · This level cannot be solved – find out why!",
+    keinRekord: "–", levelX: "Level {i}: {t}",
+    geloest: "Solved in {n} steps! ", geloestBesser: "Better than our solution – great!", geloestGleich: "As short as our solution.",
+    geloestLaenger: "Our solution needs {b} steps – can you do it shorter?", geloestHilfe: "Solved with the solution aid.",
+    tippPunkt: "Tap an existing point.", gibtEs: "This object already exists.", gleicherPunkt: "Choose a different second point.",
+    erster: "First point chosen – now choose the second point.", mitte: "Centre chosen – now choose a point on the circle.",
+    neuePunkte: "{k} new intersection points.", punktFokus: "Point {name} at ({x} | {y})", punktOhne: "intersection",
+    warum: "Why is this impossible?",
+    levels: [
+      { t: "Equilateral triangle", a: "Construct an equilateral triangle on the side AB (draw the two missing sides).", h: "Euclid, Book I, Proposition 1: two circles of radius |AB|." },
+      { t: "Perpendicular bisector", a: "Construct the perpendicular bisector of the segment AB.", h: "Every point of the bisector is equally far from A and B – just like the intersections of two equal circles around A and B." },
+      { t: "Midpoint", a: "Construct the midpoint of the segment AB.", h: "The perpendicular bisector meets AB at its midpoint." },
+      { t: "Angle bisector", a: "Bisect the angle ∠AOB (draw the angle bisector).", h: "A circle around O gives points on both arms at equal distance from O. Two more circles complete a rhombus." },
+      { t: "Drop a perpendicular", a: "Drop the perpendicular from P to the line AB.", h: "Reflect P in the line: circles around A and around B, each through P." },
+      { t: "Erect a perpendicular", a: "Erect the perpendicular to the line AP at the point P.", h: "Make P the midpoint of a segment on the line – then the perpendicular bisector helps." },
+      { t: "Regular hexagon", a: "Construct all six vertices of the regular hexagon with centre M and vertex A.", h: "The side of a regular hexagon equals its circumradius." },
+      { t: "Square", a: "Construct the two missing vertices of a square on the side AB.", h: "Erect the perpendicular at B, mark off |AB|, and find the fourth vertex with two circles." },
+      { t: "Trisect a right angle", a: "Divide the right angle ∠AOB into three equal parts (30°).", h: "Equilateral triangles give 60° angles – and 90° − 60° = 30°." },
+      { t: "Trisect 60°?", a: "Divide the 60° angle ∠AOB into three equal parts (20°). Go ahead and try …", h: "This is impossible with compass and straightedge! The reason is explained below in “The maths behind it”." }
+    ],
+    matheTitel: "The maths behind it",
+    mathe: `
+<h3>Euclid's rules of the game</h3>
+<p>Since Euclid's <i>Elements</i> (around 300 BC) exactly two tools are allowed: the <b>straightedge</b> (without marks) draws the line through two known points, the <b>compass</b> draws the circle around a known point through a second known point. New points arise only as <b>intersections</b> of lines and circles. One can show that this “collapsing” compass is just as powerful as a compass that can transfer a radius (Euclid I.2). The counter in the top right counts every line, every circle and every freely placed point as one step.</p>
+<h3>What is constructible – algebra instead of geometry</h3>
+<p>Choose coordinates with the starting points (0, 0) and (1, 0). Then every step leads to equations: line ∩ line is a linear system, line ∩ circle and circle ∩ circle lead to <b>quadratic</b> equations. So the coordinates of new points arise from old ones by +, −, ·, : and <b>square roots</b>. This gives the central theorem:</p>
+<p><span class="formel">If x is constructible, then the degree [ℚ(x) : ℚ] is a power of two 2<sup>k</sup>.</span></p>
+<p>Here the degree is the smallest degree of a polynomial with rational coefficients having x as a root. Each square root can at most double the degree.</p>
+<h3>Why 60° cannot be trisected</h3>
+<p>The addition formulas give <span class="formel">cos 3θ = 4 cos³θ − 3 cos θ</span>. For θ = 20° we have cos 3θ = cos 60° = ½, so x = cos 20° is a root of</p>
+<p><span class="formel">8x³ − 6x − 1 = 0.</span></p>
+<p>If this polynomial had a rational root p/q (in lowest terms), p would divide 1 and q would divide 8. None of the candidates ±1, ±½, ±¼, ±⅛ is a root. A cubic polynomial without a rational root is <b>irreducible</b> over ℚ, hence [ℚ(cos 20°) : ℚ] = 3 – not a power of two. So cos 20° is not constructible, and neither is the 20° angle (otherwise one could read off cos 20° as a length). <b>Pierre Wantzel</b> proved this in 1837. So there is no general method for trisecting angles; individual angles such as 90° (level 9) can still be trisected.</p>
+<h3>More famous impossibilities and possibilities</h3>
+<ul>
+<li><b>Doubling the cube</b>: ∛2 has degree 3 – impossible.</li>
+<li><b>Squaring the circle</b>: this needs √π, but π is not even algebraic (Lindemann 1882) – impossible.</li>
+<li><b>Regular n-gons</b> (Gauss–Wantzel): constructible exactly if n = 2<sup>k</sup> · p<sub>1</sub> ⋯ p<sub>r</sub> with distinct Fermat primes p<sub>i</sub> = 2<sup>2<sup>m</sup></sup> + 1 (3, 5, 17, 257, 65537). The 17-gon works (Gauss 1796), the 7-gon and 9-gon do not.</li>
+<li>With a straightedge carrying two marks (<i>neusis</i>, Archimedes) or by paper folding (origami) angles can be trisected – but those are different rules.</li>
+<li>Mohr–Mascheroni theorem: everything possible with compass and straightedge is already possible with the compass alone.</li>
+</ul>`
+  }
+};
+
+// ---------- Sprache ----------
+const SPRACHE = (() => {
+  const q = new URLSearchParams(location.search).get("lang");
+  if (q === "de" || q === "en") return q;
+  return String(navigator.language || "de").toLowerCase().startsWith("en") ? "en" : "de";
+})();
+const T = TEXTE[SPRACHE];
+document.documentElement.lang = SPRACHE;
+document.title = T.titel + " – " + T.untertitel;
+function fuelle(s, w) { return s.replace(/\{(\w+)\}/g, (m, k) => (k in w ? w[k] : m)); }
+document.querySelectorAll("[data-t]").forEach(el => { el.textContent = T[el.dataset.t]; });
+document.querySelectorAll("[data-th]").forEach(el => { el.innerHTML = T[el.dataset.th]; });
+document.querySelectorAll("[data-ta]").forEach(el => { el.setAttribute("aria-label", T[el.dataset.ta]); });
+const BEWEGUNG = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DUNKEL = window.matchMedia("(prefers-color-scheme: dark)");
+
+// ---------- Geometrie ----------
+const EPS = 1e-6;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], add = (a, b) => [a[0] + b[0], a[1] + b[1]], mul = (a, k) => [a[0] * k, a[1] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1], kreuz = (a, b) => a[0] * b[1] - a[1] * b[0];
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), norm = a => mul(a, 1 / Math.hypot(a[0], a[1]));
+const senk = a => [-a[1], a[0]], polar = (o, r, w) => [o[0] + r * Math.cos(w), o[1] + r * Math.sin(w)];
+const RAD = Math.PI / 180;
+function schnittKK(c1, r1, c2, r2) {
+  const d = dist(c1, c2);
+  if (d < EPS || d > r1 + r2 + EPS || d < Math.abs(r1 - r2) - EPS) return [];
+  const a = (r1 * r1 - r2 * r2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, r1 * r1 - a * a));
+  const e = mul(sub(c2, c1), 1 / d), m = add(c1, mul(e, a));
+  return h < EPS ? [m] : [add(m, mul(senk(e), h)), sub(m, mul(senk(e), h))];
+}
+function schnittGG(g1, g2) {
+  const k = kreuz(g1.d, g2.d);
+  if (Math.abs(k) < 1e-10) return [];
+  return [add(g1.p, mul(g1.d, kreuz(sub(g2.p, g1.p), g2.d) / k))];
+}
+function schnittGK(g, c, r) {
+  const fuss = add(g.p, mul(g.d, dot(sub(c, g.p), g.d))), h = dist(fuss, c);
+  if (h > r + EPS) return [];
+  const s = Math.sqrt(Math.max(0, r * r - h * h));
+  return s < EPS ? [fuss] : [add(fuss, mul(g.d, s)), sub(fuss, mul(g.d, s))];
+}
+function schnitt(o1, o2) {
+  if (o1.typ === "g" && o2.typ === "g") return schnittGG(o1, o2);
+  if (o1.typ === "k" && o2.typ === "k") return schnittKK(o1.c, o1.r, o2.c, o2.r);
+  return o1.typ === "g" ? schnittGK(o1, o2.c, o2.r) : schnittGK(o2, o1.c, o1.r);
+}
+const gerade = (p, q) => ({ typ: "g", p: p.slice(), d: norm(sub(q, p)) });
+const kreis = (c, q) => ({ typ: "k", c: c.slice(), r: dist(c, q) });
+const aufGerade = (g, P) => Math.abs(kreuz(sub(P, g.p), g.d)) < EPS;
+function gleich(o1, o2) {
+  if (o1.typ !== o2.typ) return false;
+  if (o1.typ === "k") return dist(o1.c, o2.c) < EPS && Math.abs(o1.r - o2.r) < EPS;
+  return aufGerade(o1, o2.p) && Math.abs(kreuz(o1.d, o2.d)) < 1e-9;
+}
+function spiegle(P, A, B) { const g = gerade(A, B), f = add(g.p, mul(g.d, dot(sub(P, g.p), g.d))); return sub(mul(f, 2), P); }
+
+// ---------- Level ----------
+// Jedes Level: punkte {Name: [x,y]}, geraden [[Name,Name]], ziele (Alternativen), best, loesung (Schritte mit Koordinaten)
+function baueLevels() {
+  const L = [];
+  { // 1 Dreieck
+    const A = [-1, -0.55], B = [1, -0.55], C = schnittKK(A, 2, B, 2);
+    L.push({ id: "dreieck", punkte: { A, B }, geraden: [["A", "B"]], ber: 2.6,
+      ziele: C.map(c => [{ g: [A, c] }, { g: [B, c] }]), best: 4,
+      loesung: [["k", A, B], ["k", B, A], ["g", A, C[0]], ["g", B, C[0]]] });
+  }
+  { // 2 Mittelsenkrechte
+    const A = [-1.1, -0.35], B = [1.05, 0.4], d = dist(A, B), X = schnittKK(A, d, B, d);
+    L.push({ id: "mittelsenkrechte", punkte: { A, B }, geraden: [], ber: 2.6, ziele: [[{ g: X }]], best: 3,
+      loesung: [["k", A, B], ["k", B, A], ["g", X[0], X[1]]] });
+  }
+  { // 3 Mittelpunkt
+    const A = [-1.2, 0.3], B = [1.1, -0.45], d = dist(A, B), X = schnittKK(A, d, B, d);
+    L.push({ id: "mittelpunkt", punkte: { A, B }, geraden: [["A", "B"]], ber: 2.6, ziele: [[{ p: mul(add(A, B), 0.5) }]], best: 3,
+      loesung: [["k", A, B], ["k", B, A], ["g", X[0], X[1]]] });
+  }
+  { // 4 Winkelhalbierende
+    const O = [-1.4, -1.1], w1 = 8 * RAD, w2 = 72 * RAD, A = polar(O, 1.6, w1), B = polar(O, 2.6, w2), A2 = polar(O, 1.6, w2);
+    const D = add(O, add(sub(A, O), sub(A2, O)));
+    L.push({ id: "winkelhalbierende", punkte: { O, A, B }, geraden: [["O", "A"], ["O", "B"]], ber: 2.4, mitte: [0, 0.2],
+      ziele: [[{ g: [O, polar(O, 1, (w1 + w2) / 2)] }]], best: 4, winkel: [O, w1, w2],
+      loesung: [["k", O, A], ["k", A, O], ["k", A2, O], ["g", O, D]] });
+  }
+  { // 5 Lot fällen
+    const A = [-1.5, -0.9], B = [1.4, -0.5], P = [0.15, 1.15], P2 = spiegle(P, A, B);
+    L.push({ id: "lot", punkte: { A, B, P }, geraden: [["A", "B"]], ber: 2.6,
+      ziele: [[{ g: [P, P2] }]], best: 3, loesung: [["k", A, P], ["k", B, P], ["g", P, P2]] });
+  }
+  { // 6 Senkrechte errichten
+    const A = [-1.7, -0.75], P = [0.1, -0.35], A2 = sub(mul(P, 2), A), r = dist(A, A2), X = schnittKK(A, r, A2, r);
+    L.push({ id: "senkrechte", punkte: { A, P }, geraden: [["A", "P"]], ber: 2.6,
+      ziele: [[{ g: [P, add(P, senk(sub(P, A)))] }]], best: 4, loesung: [["k", P, A], ["k", A, A2], ["k", A2, A], ["g", X[0], X[1]]] });
+  }
+  { // 7 Sechseck
+    const M = [0, 0], A = [1.5, 0], E = [0, 1, 2, 3, 4, 5].map(k => polar(M, 1.5, k * 60 * RAD));
+    L.push({ id: "sechseck", punkte: { M, A }, geraden: [], ber: 2.4, ziele: [E.map(p => ({ p }))], best: 4,
+      loesung: [["k", M, A], ["g", A, M], ["k", A, M], ["k", E[3], M]], vieleck: E });
+  }
+  { // 8 Quadrat
+    const A = [-0.9, -0.9], B = [0.9, -0.9], s = 1.8, A2 = [B[0] + s, B[1]], X = schnittKK(A, 2 * s, A2, 2 * s), C = [B[0], B[1] + s], D = [A[0], A[1] + s];
+    L.push({ id: "quadrat", punkte: { A, B }, geraden: [["A", "B"]], ber: 3, mitte: [0.6, 0.2],
+      ziele: [[{ p: C }, { p: D }], [{ p: [B[0], B[1] - s] }, { p: [A[0], A[1] - s] }]], best: 6,
+      loesung: [["k", B, A], ["k", A, A2], ["k", A2, A], ["g", X[0], X[1]], ["k", C, B], ["k", A, B]] });
+  }
+  { // 9 Rechten Winkel dritteln
+    const O = [-1.2, -1.2], A = polar(O, 2.2, 0), B = polar(O, 2.2, 90 * RAD), P60 = polar(O, 2.2, 60 * RAD), P30 = polar(O, 2.2, 30 * RAD);
+    L.push({ id: "dritteln90", punkte: { O, A, B }, geraden: [["O", "A"], ["O", "B"]], ber: 2.3, mitte: [0, 0], winkel: [O, 0, 90 * RAD],
+      ziele: [[{ g: [O, P30] }, { g: [O, P60] }]], best: 5, loesung: [["k", O, A], ["k", A, O], ["k", B, O], ["g", O, P60], ["g", O, P30]] });
+  }
+  { // 10 60° dritteln – unmöglich
+    const O = [-1.4, -1.0], A = polar(O, 2.4, 0), B = polar(O, 2.4, 60 * RAD);
+    L.push({ id: "dritteln60", punkte: { O, A, B }, geraden: [["O", "A"], ["O", "B"]], ber: 2.3, winkel: [O, 0, 60 * RAD],
+      ziele: [[{ g: [O, polar(O, 1, 20 * RAD)] }, { g: [O, polar(O, 1, 40 * RAD)] }]], best: null, loesung: null, unmoeglich: true });
+  }
+  return L;
+}
+const LEVELS = baueLevels();
+
+// ---------- Zustand ----------
+const SCHLUESSEL = "spiel-zirkel-lineal-fortschritt";
+let fortschritt = {};
+try { fortschritt = JSON.parse(localStorage.getItem(SCHLUESSEL) || "{}") || {}; } catch (e) { fortschritt = {}; }
+function speichere() { try { localStorage.setItem(SCHLUESSEL, JSON.stringify(fortschritt)); } catch (e) { /* egal */ } }
+const S = { level: 0, punkte: [], objekte: [], schritte: 0, werkzeug: "k", auswahl: null, fokus: -1, hover: -1, maus: null,
+  geloest: false, geholfen: false, verlauf: [], vorspielen: null };
+
+// ---------- Leinwand ----------
+const cv = document.getElementById("leinwand"), ctx = cv.getContext("2d");
+let W = 0, H = 0, sk = 1, ox = 0, oy = 0;
+function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function groesse() {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  W = r.width; H = r.height;
+  cv.width = Math.max(1, Math.round(W * d)); cv.height = Math.max(1, Math.round(H * d));
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  ansicht(); zeichne();
+}
+function ansicht() {
+  const lv = LEVELS[S.level], m = lv.mitte || [0, 0];
+  // oben Platz für die Werkzeugleiste lassen
+  const obenRand = 54;
+  sk = Math.min(W / (2 * lv.ber), (H - obenRand) / (2 * lv.ber * 0.8));
+  ox = W / 2 - m[0] * sk; oy = obenRand + (H - obenRand) / 2 + m[1] * sk;
+}
+const zuB = p => [ox + p[0] * sk, oy - p[1] * sk];
+const zuW = (x, y) => [(x - ox) / sk, (oy - y) / sk];
+
+function zeichneObjekt(o, farbe, breite, strich) {
+  ctx.strokeStyle = farbe; ctx.lineWidth = breite; ctx.setLineDash(strich || []);
+  ctx.beginPath();
+  if (o.typ === "k") { const c = zuB(o.c); ctx.arc(c[0], c[1], o.r * sk, 0, 2 * Math.PI); }
+  else {
+    const L = (W + H) / sk * 2, mitte = zuW(W / 2, H / 2), t = dot(sub(mitte, o.p), o.d);
+    const a = zuB(add(o.p, mul(o.d, t - L))), b = zuB(add(o.p, mul(o.d, t + L)));
+    ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]);
+  }
+  ctx.stroke(); ctx.setLineDash([]);
+}
+function zeichne() {
+  if (!W) return;
+  const lv = LEVELS[S.level], blau = css("--blau"), text = css("--text"), gut = css("--gut"), akzent = css("--akzent");
+  ctx.fillStyle = css("--kachel"); ctx.fillRect(0, 0, W, H);
+  // Ziel (blass)
+  const ziel = S.geloest ? gefundenesZiel() : null;
+  (ziel || lv.ziele[0]).forEach(z => {
+    if (z.g) zeichneObjekt(gerade(z.g[0], z.g[1]), S.geloest ? gut : css("--rahmen"), S.geloest ? 3.5 : 2, S.geloest ? [] : [6, 6]);
+  });
+  if (S.geloest && lv.vieleck) {
+    ctx.strokeStyle = gut; ctx.lineWidth = 3.5; ctx.beginPath();
+    lv.vieleck.forEach((p, i) => { const b = zuB(p); if (i) ctx.lineTo(b[0], b[1]); else ctx.moveTo(b[0], b[1]); });
+    ctx.closePath(); ctx.stroke();
+  }
+  if (lv.winkel) { // Winkelbogen
+    const [O, a1, a2] = lv.winkel, b = zuB(O);
+    ctx.strokeStyle = akzent; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b[0], b[1], 0.45 * sk, -a1, -a2, true); ctx.stroke();
+  }
+  // Konstruktionsobjekte
+  S.objekte.forEach(o => zeichneObjekt(o, o.gegeben ? text : blau, o.gegeben ? 2.4 : 1.5));
+  // Vorschau
+  if (S.auswahl && S.maus && S.werkzeug !== "p") {
+    const ziel2 = S.hover >= 0 ? S.punkte[S.hover].x : zuW(S.maus[0], S.maus[1]);
+    if (dist(ziel2, S.auswahl) > EPS) zeichneObjekt(S.werkzeug === "k" ? kreis(S.auswahl, ziel2) : gerade(S.auswahl, ziel2), akzent, 1.5, [5, 5]);
+  }
+  // Zielpunkte
+  (ziel || lv.ziele[0]).forEach(z => {
+    if (!z.p) return;
+    const b = zuB(z.p); ctx.strokeStyle = S.geloest ? gut : css("--rahmen"); ctx.lineWidth = S.geloest ? 3 : 2;
+    ctx.setLineDash(S.geloest ? [] : [3, 3]); ctx.beginPath(); ctx.arc(b[0], b[1], 9, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+  });
+  // Punkte
+  ctx.font = "600 15px system-ui, sans-serif"; ctx.textBaseline = "bottom";
+  S.punkte.forEach((pt, i) => {
+    const b = zuB(pt.x);
+    if (b[0] < -20 || b[0] > W + 20 || b[1] < -20 || b[1] > H + 20) return;
+    ctx.beginPath(); ctx.arc(b[0], b[1], pt.name ? 5 : 3.5, 0, 7);
+    ctx.fillStyle = pt.name ? blau : (pt.frei ? akzent : text); ctx.fill();
+    if (pt.name) { ctx.fillStyle = text; ctx.fillText(pt.name, b[0] + 7, b[1] - 3); }
+    if (i === S.hover || i === S.fokus) { ctx.strokeStyle = akzent; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(b[0], b[1], 10, 0, 7); ctx.stroke(); }
+  });
+  if (S.auswahl) { const b = zuB(S.auswahl); ctx.strokeStyle = akzent; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(b[0], b[1], 8, 0, 7); ctx.stroke(); }
+}
+
+// ---------- Logik ----------
+function findePunkt(P) { return S.punkte.findIndex(q => dist(q.x, P) < 1e-5); }
+function fuegePunktHinzu(P, extra) {
+  if (Math.abs(P[0]) > 60 || Math.abs(P[1]) > 60) return false;
+  if (findePunkt(P) >= 0) return false;
+  S.punkte.push(Object.assign({ x: P }, extra || {}));
+  return true;
+}
+function fuegeObjektHinzu(o) {
+  let neu = 0;
+  S.objekte.forEach(alt => schnitt(alt, o).forEach(P => { if (fuegePunktHinzu(P)) neu++; }));
+  S.objekte.push(o);
+  return neu;
+}
+function sichern() { S.verlauf.push(JSON.stringify({ p: S.punkte, o: S.objekte, s: S.schritte })); }
+function ausfuehren(typ, a, b) {
+  if (typ === "p") { sichern(); fuegePunktHinzu(a, { frei: true }); S.schritte++; return { neu: 0 }; }
+  if (dist(a, b) < EPS) return { fehler: T.gleicherPunkt };
+  const o = typ === "k" ? kreis(a, b) : gerade(a, b);
+  if (S.objekte.some(x => gleich(x, o))) return { fehler: T.gibtEs };
+  sichern();
+  const neu = fuegeObjektHinzu(o);
+  S.schritte++;
+  return { neu };
+}
+function zielErfuellt(alt) {
+  return alt.every(z => {
+    if (z.p) return findePunkt(z.p) >= 0;
+    const g = gerade(z.g[0], z.g[1]);
+    return S.objekte.some(o => !o.gegeben && o.typ === "g" && gleich(o, g));
+  });
+}
+function gefundenesZiel() { return LEVELS[S.level].ziele.find(zielErfuellt) || null; }
+function pruefe() {
+  if (S.geloest) return;
+  if (!gefundenesZiel()) return;
+  S.geloest = true;
+  const lv = LEVELS[S.level];
+  let txt = fuelle(T.geloest, { n: S.schritte });
+  if (S.geholfen) txt += T.geloestHilfe;
+  else {
+    if (S.schritte < lv.best) txt += T.geloestBesser; else if (S.schritte === lv.best) txt += T.geloestGleich; else txt += fuelle(T.geloestLaenger, { b: lv.best });
+    if (!fortschritt[lv.id] || S.schritte < fortschritt[lv.id]) { fortschritt[lv.id] = S.schritte; speichere(); }
+  }
+  meldung(txt, "gut");
+  const w = document.getElementById("b-weiter");
+  w.hidden = S.level >= LEVELS.length - 1;
+  baueLevelKnoepfe();
+}
+function meldung(t, art) { const m = document.getElementById("meldung"); m.textContent = t; m.className = "meldung" + (art ? " " + art : ""); }
+function ansage(t) { document.getElementById("ansage").textContent = t; }
+
+function ladeLevel(i) {
+  if (S.vorspielen) { clearTimeout(S.vorspielen); S.vorspielen = null; }
+  S.level = i; S.punkte = []; S.objekte = []; S.schritte = 0; S.auswahl = null; S.fokus = -1; S.hover = -1;
+  S.geloest = false; S.geholfen = false; S.verlauf = [];
+  const lv = LEVELS[i];
+  Object.entries(lv.punkte).forEach(([n, p]) => fuegePunktHinzu(p, { name: n }));
+  lv.geraden.forEach(([a, b]) => { const o = gerade(lv.punkte[a], lv.punkte[b]); o.gegeben = true; fuegeObjektHinzu(o); });
+  const lt = T.levels[i];
+  document.getElementById("l-titel").textContent = fuelle(T.levelX, { i: i + 1, t: lt.t });
+  document.getElementById("l-aufgabe").textContent = lt.a;
+  document.getElementById("tipp-text").textContent = "";
+  document.getElementById("b-weiter").hidden = true;
+  document.getElementById("b-loesung").disabled = !lv.loesung;
+  document.getElementById("b-tipp").textContent = lv.unmoeglich ? T.warum : T.tipp;
+  meldung("");
+  baueLevelKnoepfe(); ansicht(); stand(); zeichne();
+}
+function stand() {
+  const lv = LEVELS[S.level];
+  document.getElementById("z-schritte").textContent = S.schritte;
+  document.getElementById("z-best").textContent = lv.best == null ? "?" : lv.best;
+  document.getElementById("l-stand").textContent = lv.unmoeglich ? fuelle(T.standUnm, { n: S.schritte })
+    : fuelle(T.stand, { n: S.schritte, b: lv.best, r: fortschritt[lv.id] || T.keinRekord });
+}
+const elLevels = document.getElementById("levels");
+function baueLevelKnoepfe() {
+  elLevels.innerHTML = "";
+  LEVELS.forEach((lv, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "knopf" + (fortschritt[lv.id] ? " geloest" : "");
+    b.textContent = lv.unmoeglich ? "?" : String(i + 1);
+    b.setAttribute("aria-label", fuelle(T.levelX, { i: i + 1, t: T.levels[i].t }) + (fortschritt[lv.id] ? " ✓" : ""));
+    b.setAttribute("aria-pressed", String(i === S.level));
+    b.addEventListener("click", () => ladeLevel(i));
+    elLevels.appendChild(b);
+  });
+}
+
+// ---------- Eingabe ----------
+function waehlePunkt(P) {
+  if (S.werkzeug === "p") return;
+  if (!S.auswahl) { S.auswahl = P; ansage(S.werkzeug === "k" ? T.mitte : T.erster); meldung(""); zeichne(); return; }
+  const r = ausfuehren(S.werkzeug, S.auswahl, P);
+  if (r.fehler) { meldung(r.fehler, "schlecht"); if (r.fehler === T.gibtEs) S.auswahl = null; zeichne(); return; }
+  S.auswahl = null;
+  ansage(fuelle(T.neuePunkte, { k: r.neu }));
+  meldung(""); stand(); pruefe(); zeichne();
+}
+function trefferIndex(x, y, radius) {
+  let best = -1, bd = radius;
+  S.punkte.forEach((pt, i) => { const b = zuB(pt.x), d = Math.hypot(b[0] - x, b[1] - y); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+cv.addEventListener("pointerdown", e => {
+  if (S.vorspielen) return;
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const i = trefferIndex(x, y, e.pointerType === "touch" ? 26 : 15);
+  S.maus = [x, y]; S.hover = i;
+  if (S.werkzeug === "p") {
+    const P = i >= 0 ? null : zuW(x, y);
+    if (P) { ausfuehren("p", P); stand(); pruefe(); zeichne(); }
+    return;
+  }
+  if (i < 0) { meldung(T.tippPunkt, "schlecht"); return; }
+  waehlePunkt(S.punkte[i].x);
+});
+cv.addEventListener("pointermove", e => {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  S.maus = [x, y];
+  const h = trefferIndex(x, y, e.pointerType === "touch" ? 26 : 15);
+  if (h !== S.hover || S.auswahl) { S.hover = h; zeichne(); }
+});
+cv.addEventListener("pointerleave", () => { S.maus = null; S.hover = -1; zeichne(); });
+function werkzeug(w) {
+  S.werkzeug = w; S.auswahl = null;
+  [["g", "w-gerade"], ["k", "w-kreis"], ["p", "w-punkt"]].forEach(([k, id]) => document.getElementById(id).setAttribute("aria-pressed", String(k === w)));
+  zeichne();
+}
+document.getElementById("w-gerade").addEventListener("click", () => werkzeug("g"));
+document.getElementById("w-kreis").addEventListener("click", () => werkzeug("k"));
+document.getElementById("w-punkt").addEventListener("click", () => werkzeug("p"));
+function rueckgaengig() {
+  if (S.vorspielen || !S.verlauf.length) return;
+  const z = JSON.parse(S.verlauf.pop());
+  S.punkte = z.p; S.objekte = z.o; S.schritte = z.s; S.auswahl = null; S.geloest = false;
+  document.getElementById("b-weiter").hidden = true; meldung(""); stand(); zeichne();
+}
+document.getElementById("b-zurueck").addEventListener("click", rueckgaengig);
+document.getElementById("b-neu").addEventListener("click", () => ladeLevel(S.level));
+document.getElementById("b-weiter").addEventListener("click", () => ladeLevel(Math.min(S.level + 1, LEVELS.length - 1)));
+document.getElementById("b-tipp").addEventListener("click", () => {
+  const lv = LEVELS[S.level];
+  document.getElementById("tipp-text").textContent = T.levels[S.level].h;
+  if (lv.unmoeglich) { const d = document.getElementById("mathe"); d.open = true; d.scrollIntoView({ behavior: BEWEGUNG ? "smooth" : "auto" }); }
+});
+document.getElementById("b-loesung").addEventListener("click", () => zeigeLoesung(BEWEGUNG));
+function zeigeLoesung(animiert) {
+  const lv = LEVELS[S.level];
+  if (!lv.loesung) return;
+  ladeLevel(S.level); S.geholfen = true;
+  const schritte = lv.loesung.slice();
+  const fang = P => { const i = findePunkt(P); return i >= 0 ? S.punkte[i].x : P; };
+  const eins = () => { const [t, a, b] = schritte.shift(); ausfuehren(t, fang(a), fang(b)); stand(); pruefe(); zeichne(); };
+  if (!animiert) { while (schritte.length) eins(); return; }
+  const weiter = () => { eins(); S.vorspielen = schritte.length ? setTimeout(weiter, 700) : null; };
+  S.vorspielen = setTimeout(weiter, 300);
+}
+cv.addEventListener("keydown", e => {
+  const k = e.key;
+  if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { rueckgaengig(); e.preventDefault(); return; }
+  if (k === "g" || k === "G") { werkzeug("g"); return; }
+  if (k === "k" || k === "K" || k === "c" || k === "C") { werkzeug("k"); return; }
+  if (k === "p" || k === "P") { werkzeug("p"); return; }
+  if (k === "Escape") { S.auswahl = null; zeichne(); return; }
+  if (k.startsWith("Arrow")) {
+    e.preventDefault();
+    const n = S.punkte.length; if (!n) return;
+    S.fokus = ((S.fokus < 0 ? -1 : S.fokus) + (k === "ArrowRight" || k === "ArrowDown" ? 1 : n - 1)) % n;
+    if (S.fokus < 0) S.fokus = 0;
+    const pt = S.punkte[S.fokus];
+    ansage(fuelle(T.punktFokus, { name: pt.name || T.punktOhne, x: pt.x[0].toFixed(2), y: pt.x[1].toFixed(2) }));
+    zeichne(); return;
+  }
+  if ((k === "Enter" || k === " ") && S.fokus >= 0 && S.fokus < S.punkte.length) { e.preventDefault(); if (S.werkzeug !== "p") waehlePunkt(S.punkte[S.fokus].x); }
+});
+cv.addEventListener("blur", () => { S.fokus = -1; zeichne(); });
+
+// ---------- Start ----------
+const PARAM = new URLSearchParams(location.search);
+DUNKEL.addEventListener("change", zeichne);
+new ResizeObserver(groesse).observe(cv);
+const start = Number(PARAM.get("level"));
+ladeLevel(start >= 1 && start <= LEVELS.length ? start - 1 : 0);
+groesse();
+if (PARAM.get("demo") === "1") { ladeLevel(6); zeigeLoesung(false); }
+</script>
+</body>
+</html>
